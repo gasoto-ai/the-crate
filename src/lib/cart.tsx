@@ -1,58 +1,16 @@
 "use client"
 
 import { createContext, useContext, useReducer, ReactNode } from "react"
+import {
+  cartReducer,
+  cartTotal,
+  cartCount,
+  EMPTY_CART,
+  type CartItem,
+} from "./cart-reducer"
 
-export type CartItem = {
-  id: number
-  name: string
-  artist: string
-  price: number
-  quantity: number
-  image_url?: string
-}
-
-type CartState = {
-  items: CartItem[]
-}
-
-type CartAction =
-  | { type: "ADD"; item: CartItem }
-  | { type: "REMOVE"; id: number }
-  | { type: "UPDATE_QTY"; id: number; quantity: number }
-  | { type: "CLEAR" }
-
-function cartReducer(state: CartState, action: CartAction): CartState {
-  switch (action.type) {
-    case "ADD": {
-      const existing = state.items.find((i) => i.id === action.item.id)
-      if (existing) {
-        return {
-          items: state.items.map((i) =>
-            i.id === action.item.id
-              ? { ...i, quantity: i.quantity + action.item.quantity }
-              : i
-          ),
-        }
-      }
-      return { items: [...state.items, action.item] }
-    }
-    case "REMOVE":
-      return { items: state.items.filter((i) => i.id !== action.id) }
-    case "UPDATE_QTY":
-      if (action.quantity <= 0) {
-        return { items: state.items.filter((i) => i.id !== action.id) }
-      }
-      return {
-        items: state.items.map((i) =>
-          i.id === action.id ? { ...i, quantity: action.quantity } : i
-        ),
-      }
-    case "CLEAR":
-      return { items: [] }
-    default:
-      return state
-  }
-}
+// Re-export CartItem so consumers don't need to import from two places
+export type { CartItem } from "./cart-reducer"
 
 type CartContextType = {
   items: CartItem[]
@@ -67,10 +25,7 @@ type CartContextType = {
 const CartContext = createContext<CartContextType | null>(null)
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(cartReducer, { items: [] })
-
-  const total = state.items.reduce((sum, i) => sum + i.price * i.quantity, 0)
-  const count = state.items.reduce((sum, i) => sum + i.quantity, 0)
+  const [state, dispatch] = useReducer(cartReducer, EMPTY_CART)
 
   return (
     <CartContext.Provider
@@ -78,11 +33,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         items: state.items,
         addItem: (item) => dispatch({ type: "ADD", item }),
         removeItem: (id) => dispatch({ type: "REMOVE", id }),
-        updateQuantity: (id, quantity) =>
-          dispatch({ type: "UPDATE_QTY", id, quantity }),
+        updateQuantity: (id, quantity) => dispatch({ type: "UPDATE_QTY", id, quantity }),
         clearCart: () => dispatch({ type: "CLEAR" }),
-        total,
-        count,
+        total: cartTotal(state.items),
+        count: cartCount(state.items),
       }}
     >
       {children}
